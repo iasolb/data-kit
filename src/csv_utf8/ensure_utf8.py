@@ -65,9 +65,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Rewrite non-UTF-8 CSV files as UTF-8 in place."
     )
-    parser.add_argument("path", help="a .csv file or a directory to walk for .csv files")
     parser.add_argument(
-        "--dry-run", action="store_true", help="report what would change without writing"
+        "path", help="a .csv file or a directory to walk for .csv files"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="report what would change without writing",
     )
     args = parser.parse_args()
 
