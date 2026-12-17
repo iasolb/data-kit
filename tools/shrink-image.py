@@ -24,8 +24,9 @@ from pathlib import Path
 SUPPORTED = {".png", ".jpg", ".jpeg", ".webp"}
 
 
-def _save_options(image_format: str, exif: bytes | None, keep_metadata: bool,
-                  quality: int) -> dict:
+def _save_options(
+    image_format: str, exif: bytes | None, keep_metadata: bool, quality: int
+) -> dict:
     options = {}
     if image_format == "JPEG":
         options.update(quality=quality, optimize=True)
@@ -38,18 +39,28 @@ def _save_options(image_format: str, exif: bytes | None, keep_metadata: bool,
     return options
 
 
-def _encoded(image, image_format: str, exif: bytes | None,
-             keep_metadata: bool, quality: int = 90) -> bytes:
+def _encoded(
+    image, image_format: str, exif: bytes | None, keep_metadata: bool, quality: int = 90
+) -> bytes:
     if image_format == "JPEG" and image.mode not in ("RGB", "L"):
         image = image.convert("RGB")
     out = io.BytesIO()
-    image.save(out, format=image_format,
-               **_save_options(image_format, exif, keep_metadata, quality))
+    image.save(
+        out,
+        format=image_format,
+        **_save_options(image_format, exif, keep_metadata, quality),
+    )
     return out.getvalue()
 
 
-def make_result(path: Path, max_width: int | None, max_height: int | None,
-                max_kb: float | None, keep_metadata: bool, Image) -> tuple:
+def make_result(
+    path: Path,
+    max_width: int | None,
+    max_height: int | None,
+    max_kb: float | None,
+    keep_metadata: bool,
+    Image,
+) -> tuple:
     """Return encoded bytes, source/result dimensions, and target success."""
     with Image.open(path) as source:
         image_format = source.format
@@ -98,8 +109,9 @@ def make_result(path: Path, max_width: int | None, max_height: int | None,
     return payload, original_size, image.size, target_met
 
 
-def _write_if_smaller(source: Path, output: Path, payload: bytes,
-                      dry_run: bool) -> bool:
+def _write_if_smaller(
+    source: Path, output: Path, payload: bytes, dry_run: bool
+) -> bool:
     """Write the result only when it is smaller than the original; return wrote."""
     if len(payload) >= source.stat().st_size:
         return False
@@ -109,11 +121,19 @@ def _write_if_smaller(source: Path, output: Path, payload: bytes,
     return False
 
 
-def shrink_one(path: Path, output: Path, max_width: int | None,
-               max_height: int | None, max_kb: float | None,
-               keep_metadata: bool, dry_run: bool, Image) -> dict:
+def shrink_one(
+    path: Path,
+    output: Path,
+    max_width: int | None,
+    max_height: int | None,
+    max_kb: float | None,
+    keep_metadata: bool,
+    dry_run: bool,
+    Image,
+) -> dict:
     payload, old_dimensions, new_dimensions, target_met = make_result(
-        path, max_width, max_height, max_kb, keep_metadata, Image)
+        path, max_width, max_height, max_kb, keep_metadata, Image
+    )
     old_size = path.stat().st_size
     if len(payload) >= old_size:
         status = "kept"
@@ -138,12 +158,16 @@ def _kb(size: int) -> str:
 
 def _report(path: Path, result: dict) -> None:
     if result["status"] == "kept":
-        line = f"kept {_kb(result['old_size'])} (result {_kb(result['new_size'])}) {path}"
+        line = (
+            f"kept {_kb(result['old_size'])} (result {_kb(result['new_size'])}) {path}"
+        )
     else:
         old = "x".join(map(str, result["old_dimensions"]))
         new = "x".join(map(str, result["new_dimensions"]))
-        line = (f"shrunk {_kb(result['old_size'])} -> {_kb(result['new_size'])} "
-                f"({old} -> {new}) {path}")
+        line = (
+            f"shrunk {_kb(result['old_size'])} -> {_kb(result['new_size'])} "
+            f"({old} -> {new}) {path}"
+        )
     if not result["target_met"]:
         line += "; max-kb target not met"
     if result["status"] == "shrunk" and not result["wrote"]:
@@ -155,13 +179,22 @@ def _image_files(path: Path, recursive: bool) -> list[Path]:
     if path.is_file():
         return [path]
     pattern = "**/*" if recursive else "*"
-    return sorted(p for p in path.glob(pattern)
-                  if p.is_file() and p.suffix.lower() in SUPPORTED)
+    return sorted(
+        p for p in path.glob(pattern) if p.is_file() and p.suffix.lower() in SUPPORTED
+    )
 
 
-def run(path: Path, output: Path | None, recursive: bool,
-        max_width: int | None, max_height: int | None, max_kb: float | None,
-        keep_metadata: bool, dry_run: bool, Image) -> int:
+def run(
+    path: Path,
+    output: Path | None,
+    recursive: bool,
+    max_width: int | None,
+    max_height: int | None,
+    max_kb: float | None,
+    keep_metadata: bool,
+    dry_run: bool,
+    Image,
+) -> int:
     files = _image_files(path, recursive)
     if not files:
         print(f"FAILED no supported images found: {path}")
@@ -170,8 +203,16 @@ def run(path: Path, output: Path | None, recursive: bool,
     for image_path in files:
         destination = output if output is not None else image_path
         try:
-            result = shrink_one(image_path, destination, max_width, max_height,
-                                max_kb, keep_metadata, dry_run, Image)
+            result = shrink_one(
+                image_path,
+                destination,
+                max_width,
+                max_height,
+                max_kb,
+                keep_metadata,
+                dry_run,
+                Image,
+            )
             _report(image_path, result)
         except Exception as exc:
             print(f"FAILED {exc}: {image_path}")
@@ -200,12 +241,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-width", type=_positive_int)
     ap.add_argument("--max-height", type=_positive_int)
     ap.add_argument("--max-kb", type=_positive_float)
-    ap.add_argument("--recursive", action="store_true",
-                    help="include images in subdirectories")
-    ap.add_argument("--keep-metadata", action="store_true",
-                    help="keep EXIF metadata; removed by default")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="report results without writing files")
+    ap.add_argument(
+        "--recursive", action="store_true", help="include images in subdirectories"
+    )
+    ap.add_argument(
+        "--keep-metadata",
+        action="store_true",
+        help="keep EXIF metadata; removed by default",
+    )
+    ap.add_argument(
+        "--dry-run", action="store_true", help="report results without writing files"
+    )
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -231,8 +277,17 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("shrink-image: needs Pillow: pip install pillow", file=sys.stderr)
         return 2
-    return run(path, output, args.recursive, args.max_width, args.max_height,
-               args.max_kb, args.keep_metadata, args.dry_run, Image)
+    return run(
+        path,
+        output,
+        args.recursive,
+        args.max_width,
+        args.max_height,
+        args.max_kb,
+        args.keep_metadata,
+        args.dry_run,
+        Image,
+    )
 
 
 def self_test(Image) -> int:
@@ -256,28 +311,37 @@ def self_test(Image) -> int:
         exif = Image.Exif()
         exif[270] = "self-test"
         Image.frombytes("RGB", (1200, 800), noise).save(
-            jpeg, format="JPEG", quality=98, exif=exif)
+            jpeg, format="JPEG", quality=98, exif=exif
+        )
         original_jpeg = jpeg.read_bytes()
         result = shrink_one(jpeg, jpeg, 400, None, None, False, False, Image)
-        want("width is capped and aspect ratio is kept",
-             result["new_dimensions"] == (400, 267))
+        want(
+            "width is capped and aspect ratio is kept",
+            result["new_dimensions"] == (400, 267),
+        )
         with Image.open(jpeg) as resized:
             want("EXIF is removed by default", not resized.getexif())
 
         small = root / "small.jpg"
         Image.new("RGB", (100, 50), (30, 80, 120)).save(small, quality=96)
         result = shrink_one(small, small, 400, None, None, False, False, Image)
-        want("an image already under the maximum is never upscaled",
-             result["new_dimensions"] == (100, 50))
+        want(
+            "an image already under the maximum is never upscaled",
+            result["new_dimensions"] == (100, 50),
+        )
 
         target_jpeg = root / "target.jpg"
         target_jpeg.write_bytes(original_jpeg)
-        result = shrink_one(target_jpeg, target_jpeg, None, None, 900,
-                            False, False, Image)
-        resulting_size = (target_jpeg.stat().st_size if result["wrote"]
-                          else result["old_size"])
-        want("JPEG max-kb reaches the requested target",
-             result["target_met"] and resulting_size <= 900 * 1024)
+        result = shrink_one(
+            target_jpeg, target_jpeg, None, None, 900, False, False, Image
+        )
+        resulting_size = (
+            target_jpeg.stat().st_size if result["wrote"] else result["old_size"]
+        )
+        want(
+            "JPEG max-kb reaches the requested target",
+            result["target_met"] and resulting_size <= 900 * 1024,
+        )
 
         png = root / "alpha.png"
         rgba = Image.new("RGBA", (1000, 1000), (20, 100, 220, 128))
@@ -287,16 +351,19 @@ def self_test(Image) -> int:
         destination = root / "must-stay.txt"
         destination.write_bytes(b"keep")
         wrote = _write_if_smaller(png, destination, payload, False)
-        want("a result larger than its source is not written",
-             not wrote and destination.read_bytes() == b"keep")
+        want(
+            "a result larger than its source is not written",
+            not wrote and destination.read_bytes() == b"keep",
+        )
 
         dry = root / "dry.jpg"
         dry.write_bytes(original_jpeg)
         before = dry.read_bytes()
-        dry_result = shrink_one(dry, dry, 400, None, None,
-                                False, True, Image)
-        want("dry-run changes nothing on disk",
-             dry_result["status"] == "shrunk" and dry.read_bytes() == before)
+        dry_result = shrink_one(dry, dry, 400, None, None, False, True, Image)
+        want(
+            "dry-run changes nothing on disk",
+            dry_result["status"] == "shrunk" and dry.read_bytes() == before,
+        )
 
         with Image.open(png) as alpha:
             alpha_payload = _encoded(alpha, "PNG", None, False)
